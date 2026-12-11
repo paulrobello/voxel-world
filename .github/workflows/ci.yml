@@ -68,6 +68,7 @@ jobs:
         run: cargo install cargo-audit --locked
       - name: Run cargo audit
         # cargo-audit reads Cargo.lock and flags any RUSTSEC advisories.
-        # It auto-honors ./audit.toml if present ([advisories] ignore list);
-        # current RUSTSEC mitigations are version-floor pins in Cargo.toml.
+        # It auto-honors .cargo/audit.toml (its default config path, no -c
+        # needed): entries there are unfixable upstream pins, each documented
+        # with its dependency chain, exposure rationale and review date.
         run: cargo audit --deny warnings

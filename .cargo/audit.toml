@@ -1,0 +1,77 @@
+# cargo-audit configuration for voxel-world.
+#
+# cargo-audit auto-loads this file (`.cargo/audit.toml`) unless `-c` points
+# elsewhere; CI (`.github/workflows/ci.yml`, `audit` job) runs
+# `cargo audit --deny warnings` and therefore honors these ignores.
+#
+# Every entry below is an advisory that has NO fixed version reachable from
+# this dependency graph: the flagged crate is pinned by an upstream major
+# version. Each entry carries the dependency chain that pulls it in, the
+# exposure rationale, and a review date. Re-verify each entry when its
+# upstream constraint moves, and at the review date at the latest.
+#
+# Last full review: 2026-12-11 (card 01a25b04daba763aab7b94f8f66ffe2e).
+
+[advisories]
+ignore = [
+    # --- heapless 0.7.17 (unsound, 9 advisories RUSTSEC-2026-0574..0582) ---
+    # Chain: voxel-world -> postcard 1.x (default features) -> heapless ^0.7.0.
+    # Every released postcard version (through 1.2.0) requires heapless ^0.7,
+    # so heapless >=0.9.4 (where these are fixed) is unreachable without
+    # dropping postcard (our wire format for netcode/game saves). voxel-world
+    # does not use heapless directly (no `use heapless` in src/); postcard only
+    # instantiates heapless containers for heapless-typed fields, which we
+    # never serialize. RUSTSEC-2026-0574..0582 describe unsoundness in the
+    # no_std CAS/queue internals; on our targets (macOS/Linux/Windows, std)
+    # the atomic-polyfill shims are never engaged.
+    # Upstream to watch: postcard (heapless ^0.8/0.9 support). Review: 2027-06-01.
+    "RUSTSEC-2026-0574",
+    "RUSTSEC-2026-0575",
+    "RUSTSEC-2026-0576",
+    "RUSTSEC-2026-0577",
+    "RUSTSEC-2026-0578",
+    "RUSTSEC-2026-0579",
+    "RUSTSEC-2026-0580",
+    "RUSTSEC-2026-0581",
+    "RUSTSEC-2026-0582",
+
+    # --- atomic-polyfill 1.0.3 (unmaintained) ---
+    # Chain: voxel-world -> postcard 1.x (default feature "heapless-cas")
+    # -> heapless 0.7 ("atomic-polyfill" feature) -> atomic-polyfill ^1.
+    # Pinned by heapless 0.7.x; the shim is dead code on all targets we build
+    # (64-bit platforms have native atomics; cargo's target feature graph
+    # compiles it but never routes atomics through it).
+    # Upstream to watch: postcard (heapless >=0.8 drops atomic-polyfill).
+    # Review: 2027-06-01.
+    "RUSTSEC-2023-0089",
+
+    # --- chrono 0.4.44 (unmaintained) ---
+    # Chain: voxel-world -> macmon 0.7.0 (CPU/GPU thermals + battery state)
+    # -> chrono ^0.4.44. macmon 0.7.0 is the newest release and still pins
+    # chrono; voxel-world does not use chrono directly (no `use chrono` in
+    # src/). Exposure limited to macmon's internal timestamp formatting of
+    # sample metadata on our own trusted samples.
+    # Upstream to watch: macmon (chrono removal / jiff migration).
+    # Review: 2027-06-01.
+    "RUSTSEC-2026-0543",
+
+    # --- paste 1.0.15 (unmaintained) ---
+    # Chain: voxel-world -> image 0.25 (default AVIF encoder) -> ravif 0.13
+    # -> rav1e 0.8 -> paste ^1. Proc-macro-only token-mashing helper: it has
+    # no runtime surface at all (compiled during macro expansion and then
+    # gone). AVIF encoding is exercised only when saving .avif screenshots.
+    # Upstream to watch: rav1e/ravif (paste removal) or image (ravif bump).
+    # Review: 2027-06-01.
+    "RUSTSEC-2024-0436",
+
+    # --- ttf-parser 0.25.1 (unmaintained) ---
+    # Chain: voxel-world -> egui_winit_vulkano -> egui/epaint 0.31 -> ab_glyph
+    # 0.2.33 -> owned_ttf_parser 0.25.3 -> ttf-parser ^0.25. ab_glyph 0.2.x
+    # pins the 0.25 line; ttf-parser >=0.26 would require an epaint/ab_glyph
+    # major bump. voxel-world does not use ttf-parser directly; exposure is
+    # limited to parsing our own bundled font files (egui default fonts) -
+    # no untrusted font input is ever parsed.
+    # Upstream to watch: egui/epaint (ab_glyph -> fontdue/owned-ttf-parser
+    # successor migration). Review: 2027-06-01.
+    "RUSTSEC-2026-0192",
+]
